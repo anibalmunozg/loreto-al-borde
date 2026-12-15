@@ -176,7 +176,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
       <div class="hb bad"><i style="background:#ff4d3d"></i><div><b>Ira de la vecina · ¡que no se llene!</b><span class="dn r">Sube con:</span> ladridos y baile. Si se llena, Loreto pierde mucho humor.<span class="up r">Bájala:</span> calla rápido a los perros.</div></div>
     </div>
     <h3>Luna y Peki</h3>
-    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta rápido, o los perros ladran y Loreto se estresa. <b>Pizza:</b> llévala a la mesa. <b>Croquetas:</b> llévalas al plato. <b>Paquete:</b> se abre ahí mismo</span></div>
+    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta rápido, o los perros ladran y Loreto se estresa. Puede ser comida (llévala a la <b>mesa</b>), croquetas (al <b>plato</b>), un paquete o flores (se abren ahí mismo) o un pedido de la vecina, que baja la Ira</span></div>
     <button class="go" id="bBack">Volver al menú</button>
   </div>
   <div class="card" id="cEnd" hidden>
@@ -329,9 +329,9 @@ function toast(msg,kind){const box=$('#toasts');while(box.children.length>2)box.
 let S=null,last=0;
 const DOGS=[{name:'Luna',c1:'#b8743a',c2:'#8a5226',belly:'#e8b98a',spot:null,collar:'#ff3d7f'},{name:'Peki',c1:'#fbf6ee',c2:'#9a5b2e',belly:'#ffffff',spot:'#a8652f',collar:'#2fa8ff'}];
 function newState(){
-  return{run:true,speed:1,day:1,min:480,score:0,humor:95,hunger:85,fun:75,noise:0,
+  return{run:true,speed:1,day:1,min:480,score:0,humor:85,hunger:80,fun:75,noise:0,
     stove:{st:'idle',t:0,b:0},tvOn:true,tvT:rand(25,40),litter:20,bowl:60,
-    relax:0,smokeCD:0,bell:rand(40,60),deliv:null,hold:null,say:null,sayCD:3,eating:false,dancing:false,
+    relax:0,smokeCD:0,bell:rand(30,50),deliv:null,hold:null,holdFood:null,say:null,sayCD:3,eating:false,dancing:false,
     her:{x:2.5,y:3.5,a:-Math.PI/2,path:[],step:0},cur:null,queue:[],poops:[],parts:[],marks:[],
     dogs:DOGS.map((d,i)=>({...d,x:7.5+i*2,y:8.5,a:Math.PI/2,path:[],step:0,wait:rand(0,2),bark:false,barkT:0,sndT:0,petCD:0,pt:rand(14,22)+i*6,goal:null,hun:rand(55,80),eatT:0}))};
 }
@@ -339,7 +339,17 @@ const pts=n=>{S.score+=n};
 function say(t){S.say={t,life:1.9}}
 function puff(x,y,col,n=1,up=.5){for(let i=0;i<n;i++)S.parts.push({x:x+rand(-.1,.1),y:y+rand(-.1,.1),vx:rand(-.15,.15),vy:-rand(up*.6,up),life:0,max:rand(1.2,2.2),r:rand(.08,.14),col})}
 function emit(x,y,col,n){for(let i=0;i<n;i++)S.parts.push({x:x+rand(-.2,.2),y,vx:rand(-.3,.3),vy:-rand(.4,.9),life:0,max:1.3,r:.13,col})}
-function kf(){return 1+.18*(S.day-1)+.12*(S.min-480)/960}
+const DELIV=[
+  {kind:'food',food:'pizza',label:'PIZZA',col:'#e8432e',h:50,m:8,w:3,msg:'¡Pizza!'},
+  {kind:'food',food:'sushi',label:'SUSHI',col:'#1f1f24',h:40,m:12,w:2,msg:'¡Sushi!'},
+  {kind:'food',food:'completos',label:'COMPLETOS',col:'#ffb020',h:60,m:6,w:2,msg:'¡Completos!'},
+  {kind:'food',food:'empanadas',label:'EMPANADAS',col:'#c8853a',h:45,m:9,w:2,msg:'¡Empanadas!'},
+  {kind:'dog',w:3},
+  {kind:'box',w:3},
+  {kind:'flowers',w:1},
+  {kind:'neighbor',w:1}];
+function pickDeliv(){let r=Math.random()*DELIV.reduce((a,d)=>a+d.w,0);for(const d of DELIV){r-=d.w;if(r<=0)return{...d}}return{...DELIV[0]}}
+function kf(){return 1+.25*(S.day-1)+.2*(S.min-480)/960}
 function stovePhase(){const t=S.stove.t;return t<4?'cook':t<16?'ready':'over'}
 
 /* ================= ACTIONS ================= */
@@ -349,7 +359,7 @@ const ACT={
   comer:{label:'Servir comida',spot:()=>OBJ.stove.spot,dur:.3,interrupt:true,ok(){if(S.stove.st!=='on'){toast('No hay comida en la olla');return false}return true},wait:()=>S.stove.st==='on'&&stovePhase()==='cook',
     done(){if(S.stove.st!=='on')return;const q=stovePhase()==='ready'?1:.6;S.stove.st='idle';S.stove.t=0;if(q<1)toast('Quedó un poco pasada…');S.cur=makeCur('eat',{q})}},
   eat:{label:'Comiendo',spot:()=>OBJ.table.spot,dur:3,tick(){S.eating=true},done(c){S.eating=false;S.hunger=clamp(S.hunger+65*c.q);S.humor=clamp(S.humor+15*c.q);pts(c.q===1?40:25);snd('ok');say(c.q===1?'¡Qué rico!':'Mmm, pasable')}},
-  prender:{label:'Prender la tele',spot:()=>OBJ.tv.spot,dur:.6,ok:()=>!S.tvOn,done(){S.tvOn=true;S.tvT=rand(40,70);pts(3);say('¡Dale!')}},
+  prender:{label:'Prender la tele',spot:()=>OBJ.tv.spot,dur:.6,ok:()=>!S.tvOn,done(){S.tvOn=true;S.tvT=rand(30,55);pts(3);say('¡Dale!')}},
   ver:{label:'Ver tele',spot:()=>OBJ.sofa.spot,dur:14,interrupt:true,ok(){if(!S.tvOn){toast('La tele está apagada');return false}return true},
     tick(dt){if(!S.tvOn){toast('¡Se apagó la tele!','bad');return'stop'}S.fun=clamp(S.fun+9*dt);S.humor=clamp(S.humor+.7*dt)}},
   bailar:{label:'Bailar reggaetón',spot:()=>OBJ.rug.spot,dur:8,interrupt:true,ok(){if(!S.tvOn){toast('Sin música no baila');return false}return true},
@@ -364,11 +374,13 @@ const ACT={
   caca:{label:'Recoger caca',dur:1,ok:it=>S.poops.includes(it.poop),done(c){S.poops=S.poops.filter(p=>p!==c.poop);pts(10)}},
   puerta:{label:'Abrir la puerta',spot:()=>OBJ.door.spot,dur:1.2,ok(){if(!S.deliv){toast('No hay nadie en la puerta');return false}return true},
     done(){const d=S.deliv;if(!d)return;S.deliv=null;if(d.barked)S.dogs.forEach(x=>{x.bark=false;x.wait=2});pts(d.wait<5?15:8);snd('ok');
-      if(d.kind==='pizza'){S.hold='pizza';say('¡Pizza! A la mesa');toast('Toca la mesa para comer la pizza','p')}
-      else if(d.kind==='paquete'){S.cur=makeCur('paquete')}
+      if(d.kind==='food'){S.hold='food';S.holdFood=d;say(d.msg+' A la mesa');toast('Toca la mesa para comer','p')}
+      else if(d.kind==='box'){S.cur=makeCur('paquete')}
+      else if(d.kind==='flowers'){S.humor=clamp(S.humor+15);emit(S.her.x,S.her.y-.3,'heart',6);say('¡Flores! ¿De quién serán?')}
+      else if(d.kind==='neighbor'){S.noise=clamp(S.noise-50);pts(10);say('Era de la vecina…');toast('Le llevaste el pedido a la vecina: la Ira baja','good')}
       else{S.hold='croquetas';say('Comida para Luna y Peki');toast('Toca el plato para dejar las croquetas','p')}}},
   paquete:{label:'Abrir paquete',spot:()=>OBJ.door.spot,dur:2.5,done(){S.humor=clamp(S.humor+10);S.fun=clamp(S.fun+15);pts(10);snd('ok');emit(S.her.x,S.her.y-.3,'star',6);say('¡Lo que pedí!')}},
-  pizza:{label:'Comer pizza',spot:()=>OBJ.table.spot,dur:4,ok(){if(S.hold!=='pizza'){toast('No hay pizza');return false}return true},tick(){S.eating=true},done(){S.eating=false;S.hold=null;S.hunger=clamp(S.hunger+50);S.humor=clamp(S.humor+8);pts(30);snd('ok');say('¡Qué rica la pizza!')}},
+  pizza:{label:()=>'Comer '+(S.holdFood?S.holdFood.food:'pedido'),spot:()=>OBJ.table.spot,dur:4,ok(){if(S.hold!=='food'){toast('No hay comida');return false}return true},tick(){S.eating=true},done(){const f=S.holdFood||{h:45,m:8,food:'comida'};S.eating=false;S.hold=null;S.holdFood=null;S.hunger=clamp(S.hunger+f.h);S.humor=clamp(S.humor+f.m);pts(30);snd('ok');say(['¡Qué rico!','¡Delicioso!','Justo lo que necesitaba'][Math.floor(Math.random()*3)])}},
   ir:{label:'Caminar',dur:0}
 };
 const labelOf=it=>{const L=ACT[it.k].label;return typeof L==='function'?L(it):L};
@@ -412,7 +424,7 @@ cv.addEventListener('pointerdown',e=>{
   if(poop)return enqueue('caca',{poop,spot:poop.cell});
   const o=objAt(cx,cy);
   if(o==='door')return enqueue('puerta');
-  if(o==='table'){if(S.hold==='pizza')return enqueue('pizza');return toast('Para comer, toca la cocina')}
+  if(o==='table'){if(S.hold==='food')return enqueue('pizza');return toast('Para comer, toca la cocina')}
   if(o==='fridge')return enqueue('picar');
   if(o==='stove'){if(S.stove.st==='idle')return enqueue('cocinar');if(S.stove.st==='on')return enqueue('comer');return toast('Todavía sale humo…')}
   if(o==='tv')return enqueue(S.tvOn?'ver':'prender');
@@ -433,17 +445,17 @@ function update(dt){
   if(S.min>=1440){S.min=480;S.day++;pts(100*S.day);toast('¡Loreto sobrevivió el día '+(S.day-1)+'! +'+(100*S.day),'good');snd('ok')}
   const st=S.stove;
   if(st.st==='on'){st.t+=dt;const ph=stovePhase();if(ph==='ready'&&Math.random()<dt*3)puff(3,1.5,'steam',1,.6);if(ph==='over'&&Math.random()<dt*4)puff(3,1.5,'dark',1,.6);
-    if(st.t>=24){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');say('¡Noooo!')}}
+    if(st.t>=20){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');say('¡Noooo!')}}
   else if(st.st==='burnt'){st.b-=dt;if(Math.random()<dt*6)puff(3,1.5,'dark',1,.8);if(st.b<=0){st.st='idle';st.t=0}}
   if(S.tvOn){S.tvT-=dt;if(S.tvT<=0){S.tvOn=false;snd('tv')}}
   if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.5:1))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
-  S.bell-=dt;if(S.bell<=0&&!S.deliv){S.bell=rand(70,110)/K;const DL=[['pizza','una pizza'],['paquete','un paquete'],['croquetas','comida para perros']][Math.floor(Math.random()*3)];S.deliv={t:20,wait:0,barked:false,kind:DL[0],name:DL[1]};toast('¡Ding dong! Abre la puerta: trae '+DL[1],'p');snd('bell')}
+  S.bell-=dt;if(S.bell<=0&&!S.deliv){S.bell=rand(35,100)/K;const DL=pickDeliv();S.deliv={t:rand(14,22),wait:0,barked:false,...DL};toast(['¡Ding dong! ¿Qué será?','¡Ding dong! Alguien en la puerta','¡Ding dong! ¿Habré pedido algo?'][Math.floor(Math.random()*3)],'p');snd('bell')}
   let barking=0;
   for(const d of S.dogs){
-    d.petCD-=dt;d.hun=Math.max(0,d.hun-dt*.7*K);
+    d.petCD-=dt;d.hun=Math.max(0,d.hun-dt*.9*K);
     const held=S.cur&&S.cur.dog===d,hungry=d.hun<35;
-    if(d.bark){barking++;d.barkT+=dt;d.sndT-=dt;if(d.sndT<=0){d.sndT=.7;snd('bark')}if(d.barkT>12&&!hungry)d.bark=false}
-    else if(Math.random()<dt*.009*K*(hungry&&S.bowl<=0?4:1)){d.bark=true;d.barkT=0;d.sndT=0}
+    if(d.bark){barking++;d.barkT+=dt;d.sndT-=dt;if(d.sndT<=0){d.sndT=.7;snd('bark')}if(d.barkT>18&&!hungry)d.bark=false}
+    else if(Math.random()<dt*.013*K*(hungry&&S.bowl<=0?4:1)){d.bark=true;d.barkT=0;d.sndT=0}
     if(d.eatT>0){d.eatT-=dt;if(Math.random()<dt*4)snd('crunch');continue}
     if(!d.bark&&!held){
       if(d.path.length)moveAlong(d,2.1,dt);
@@ -454,11 +466,11 @@ function update(dt){
       else{d.wait-=dt;if(d.wait<=0){d.wait=rand(1,3.5);d.path=findPath(cell(d),DOGCELLS[Math.floor(Math.random()*DOGCELLS.length)],true)||[]}}
     }
     d.pt-=dt*K;
-    if(d.pt<=0){d.pt=rand(30,45);
+    if(d.pt<=0){d.pt=rand(22,35);
       if(S.litter<100){const p=findPath(cell(d),OBJ.litter.spot,true);if(p){d.path=p;d.goal='litter'}else dropPoop(d)}else dropPoop(d)}
   }
-  const loud=barking*4.5+(S.dancing?2:0);
-  S.noise=loud?clamp(S.noise+loud*dt):clamp(S.noise-7*dt);
+  const loud=barking*6+(S.dancing?2.5:0);
+  S.noise=loud?clamp(S.noise+loud*dt):clamp(S.noise-5.5*dt);
   if(S.noise>=100){S.noise=0;S.humor=clamp(S.humor-8);snd('knock');buzz(120);toast('¡La vecina golpea la pared!','bad');say('¡Ya, perdón!')}
   if(!S.cur&&S.queue.length)startNext();
   const c=S.cur;
@@ -479,11 +491,11 @@ function update(dt){
   }
   if(!S.cur||S.cur.k!=='bailar')S.dancing=false;
   S.relax=Math.max(0,S.relax-dt);S.smokeCD=Math.max(0,S.smokeCD-dt);
-  S.hunger=clamp(S.hunger-dt*.5*(S.relax>0?1.6:1));
-  S.fun=clamp(S.fun-dt*.4);
-  let neg=barking*1.4+S.poops.length*.35+(S.litter>=75?.6:0)+(S.hunger<30?1:0)+(S.hunger<=0?1:0)+(S.fun<25?.5:0);
+  S.hunger=clamp(S.hunger-dt*.65*(S.relax>0?1.7:1));
+  S.fun=clamp(S.fun-dt*.5);
+  let neg=barking*1.9+S.poops.length*.5+(S.litter>=75?.8:0)+(S.hunger<30?1.3:0)+(S.hunger<=0?1.3:0)+(S.fun<25?.7:0);
   if(S.relax>0)neg*=.5;
-  S.humor=clamp(S.humor-(neg>0?neg:-1)*dt);
+  S.humor=clamp(S.humor-(neg>0?neg:-.6)*dt);
   S.score+=dt*.5;
   S.sayCD-=dt;
   if(S.sayCD<=0&&!S.say){S.sayCD=rand(4,8);
@@ -751,7 +763,7 @@ function drawHer(t){
   g.strokeStyle='rgba(255,220,180,.35)';g.lineWidth=Math.max(1,cs*.025);g.beginPath();g.arc(0,P(-.02),P(.11),Math.PI*1.1,Math.PI*1.6);g.stroke();
   if(c&&c.k==='fumar'&&c.phase==='do'){g.fillStyle='#fff';g.fillRect(P(.18),P(-.42),P(.035),P(.14));circ(.197,-.43,.025,'#ff6a1a')}
   if(c&&c.k==='eat'){circ(0,-.33,.06,'#c0c6cc')}
-  if(S.hold==='pizza'&&!(c&&c.k==='pizza'&&c.phase==='do')){rr(-.19,-.55,.38,.34,.03,'#f6ead2',INK);circ(0,-.38,.09,'#e8432e');g.fillStyle='#fff';g.font=`800 ${P(.08)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('PIZZA',0,P(-.38))}
+  if(S.hold==='food'&&S.holdFood&&!(c&&c.k==='pizza'&&c.phase==='do')){const f=S.holdFood;rr(-.2,-.55,.4,.34,.03,'#f6ead2',INK);rr(-.17,-.44,.34,.12,.03,f.col);g.fillStyle='#fff';g.font=`800 ${P(f.label.length>6?.06:.08)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(f.label,0,P(-.38))}
   if(S.hold==='croquetas'){rr(-.14,-.56,.28,.36,.06,'#c48a3a',INK);circ(0,-.4,.06,'#6b4423');for(const [a,b] of [[-.06,-.48],[0,-.5],[.06,-.48]])circ(a,b,.025,'#6b4423')}
   if(c&&c.k==='paquete'&&c.phase==='do'){const o=Math.min(1,c.t/c.dur);rr(-.2,-.58,.4,.36,.03,'#c8955a',INK);g.fillStyle='#e8d6a8';g.fillRect(P(-.03),P(-.58),P(.06),P(.36));if(o>.5){g.save();g.translate(0,P(-.58));g.rotate(-o*.8);rr(-.2,-.06,.2,.06,.01,'#b07a42',INK);g.restore()}}
   g.restore();
@@ -819,7 +831,7 @@ function hud(){
   if(S.stove.st==='on'){const ph=stovePhase();s.push(ph==='cook'?['y','Olla '+Math.round(S.stove.t/4*100)+' %']:ph==='ready'?['g','Comida lista']:['r','¡Se quema!'])}
   if(S.relax>0)s.push(['g','Relajada '+Math.ceil(S.relax)+' s · bajón']);else if(S.smokeCD>0)s.push(['','Balcón en '+Math.ceil(S.smokeCD)+' s']);
   if(S.deliv)s.push([S.deliv.wait>5?'r':'y','Repartidor en la puerta '+Math.ceil(S.deliv.t)+' s']);
-  if(S.hold==='pizza')s.push(['p','Llevas pizza → toca la mesa']);if(S.hold==='croquetas')s.push(['p','Llevas croquetas → toca el plato']);
+  if(S.hold==='food'&&S.holdFood)s.push(['p','Llevas '+S.holdFood.food+' → toca la mesa']);if(S.hold==='croquetas')s.push(['p','Llevas croquetas → toca el plato']);
   if(S.tvOn)s.push(['p','♪ Reggaetón']);else s.push(['r','Tele apagada']);
   const hungry=S.dogs.filter(d=>d.hun<35).map(d=>d.name);
   if(S.bowl<=0)s.push(['r','Plato vacío'+(hungry.length?' · '+hungry.join(' y ')+' con hambre':'')]);else if(S.bowl<30)s.push(['y','Queda poca comida']);
