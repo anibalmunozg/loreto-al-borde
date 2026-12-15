@@ -176,7 +176,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
       <div class="hb bad"><i style="background:#ff4d3d"></i><div><b>Ira de la vecina · ¡que no se llene!</b><span class="dn r">Sube con:</span> ladridos y baile. Si se llena, Loreto pierde mucho humor.<span class="up r">Bájala:</span> calla rápido a los perros.</div></div>
     </div>
     <h3>Luna y Peki</h3>
-    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span></div>
+    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta antes de que se vaya el repartidor: trae pizza, un paquete o comida de perro, y los perros se callan</span></div>
     <button class="go" id="bBack">Volver al menú</button>
   </div>
   <div class="card" id="cEnd" hidden>
@@ -225,6 +225,7 @@ const OBJ={
   bed:{cells:[[3,10],[4,10]],pass:true},
   plant1:{cells:[[10,10]]},plant2:{cells:[[1,12]]},plant3:{cells:[[10,12]]},
   chair:{cells:[[9,13]]},
+  door:{cells:[[11,5]],spot:[10,5]},
   balcony:{cells:[],spot:[8,13]}
 };
 const BLOCK=MAP.map(r=>[...r].map(c=>c==='#'));
@@ -330,7 +331,7 @@ const DOGS=[{name:'Luna',c1:'#b8743a',c2:'#8a5226',belly:'#e8b98a',spot:null,col
 function newState(){
   return{run:true,speed:1,day:1,min:480,score:0,humor:95,hunger:85,fun:75,noise:0,
     stove:{st:'idle',t:0,b:0},tvOn:true,tvT:rand(25,40),litter:20,bowl:60,
-    relax:0,smokeCD:0,bell:rand(40,60),say:null,sayCD:3,eating:false,dancing:false,
+    relax:0,smokeCD:0,bell:rand(40,60),deliv:null,say:null,sayCD:3,eating:false,dancing:false,
     her:{x:2.5,y:3.5,a:-Math.PI/2,path:[],step:0},cur:null,queue:[],poops:[],parts:[],marks:[],
     dogs:DOGS.map((d,i)=>({...d,x:7.5+i*2,y:8.5,a:Math.PI/2,path:[],step:0,wait:rand(0,2),bark:false,barkT:0,sndT:0,petCD:0,pt:rand(14,22)+i*6,goal:null,hun:rand(55,80),eatT:0}))};
 }
@@ -361,6 +362,11 @@ const ACT={
   callar:{label:it=>'Callar a '+it.dog.name,dur:.8,done(c){if(c.dog.bark){c.dog.bark=false;c.dog.wait=2;pts(5);say('¡Shh, '+c.dog.name+'!');snd('tap')}else say('Ya se calló')}},
   acariciar:{label:it=>'Mimos a '+it.dog.name,dur:2,ok(it){if(it.dog.petCD>0){toast(it.dog.name+' ya tuvo mimos');return false}return true},done(c){S.humor=clamp(S.humor+6);c.dog.petCD=25;emit(c.dog.x,c.dog.y-.3,'heart',4);pts(4)}},
   caca:{label:'Recoger caca',dur:1,ok:it=>S.poops.includes(it.poop),done(c){S.poops=S.poops.filter(p=>p!==c.poop);pts(10)}},
+  puerta:{label:'Abrir la puerta',spot:()=>OBJ.door.spot,dur:1.2,ok(){if(!S.deliv){toast('No hay nadie en la puerta');return false}return true},
+    done(){const d=S.deliv;if(!d)return;S.deliv=null;S.dogs.forEach(x=>{x.bark=false;x.wait=2});pts(15);snd('ok');
+      if(d.kind==='pizza'){S.hunger=clamp(S.hunger+45);S.humor=clamp(S.humor+5);say('¡Pizza! Ñam')}
+      else if(d.kind==='paquete'){S.humor=clamp(S.humor+10);S.fun=clamp(S.fun+15);say('¡Me llegó lo que pedí!')}
+      else{S.bowl=100;say('Comida para Luna y Peki');snd('crunch')}}},
   ir:{label:'Caminar',dur:0}
 };
 const labelOf=it=>{const L=ACT[it.k].label;return typeof L==='function'?L(it):L};
@@ -403,6 +409,7 @@ cv.addEventListener('pointerdown',e=>{
   const poop=S.poops.find(q=>dist(q,p)<.55);
   if(poop)return enqueue('caca',{poop,spot:poop.cell});
   const o=objAt(cx,cy);
+  if(o==='door')return enqueue('puerta');
   if(o==='fridge')return enqueue('picar');
   if(o==='stove'){if(S.stove.st==='idle')return enqueue('cocinar');if(S.stove.st==='on')return enqueue('comer');return toast('Todavía sale humo…')}
   if(o==='tv')return enqueue(S.tvOn?'ver':'prender');
@@ -426,7 +433,8 @@ function update(dt){
     if(st.t>=24){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');say('¡Noooo!')}}
   else if(st.st==='burnt'){st.b-=dt;if(Math.random()<dt*6)puff(3,1.5,'dark',1,.8);if(st.b<=0){st.st='idle';st.t=0}}
   if(S.tvOn){S.tvT-=dt;if(S.tvT<=0){S.tvOn=false;snd('tv')}}
-  S.bell-=dt;if(S.bell<=0){S.bell=rand(70,110)/K;toast('¡Ding dong! Llegó un repartidor','p');snd('bell');S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]})}
+  if(S.deliv){S.deliv.t-=dt;if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
+  S.bell-=dt;if(S.bell<=0){S.bell=rand(70,110)/K;const DL=[['pizza','una pizza'],['paquete','un paquete'],['croquetas','comida para perros']][Math.floor(Math.random()*3)];S.deliv={t:20,kind:DL[0],name:DL[1]};toast('¡Ding dong! Abre la puerta: trae '+DL[1],'p');snd('bell');S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]})}
   let barking=0;
   for(const d of S.dogs){
     d.petCD-=dt;d.hun=Math.max(0,d.hun-dt*.7*K);
@@ -630,6 +638,10 @@ function renderBG(){
   for(let i=0;i<4;i++){g.fillStyle=i%2?'#ff3d7f':'#fff6e6';g.fillRect(P(9.18),P(13.18+i*.17),P(.64),P(.17))}
   rr(9.18,13.18,.64,.68,.1,null,INK);
   for(const [px,py] of [[3.5,14.65],[6.2,14.65]]){circ(px,py,.17,'#d9824a',INK);for(let i=0;i<5;i++){const a=i/5*7;circ(px+Math.cos(a)*.09,py+Math.sin(a)*.09,.08,i%2?'#ff7a9a':'#ffd23f')}}
+  // front door
+  g.fillStyle='#3d2c55';g.fillRect(P(11),P(5),cs+1,cs+1);
+  rr(11.02,5.05,.5,.9,.04,lg(11,5,11.5,5,['#8a5a3c','#b07a4e']),INK);rr(11.08,5.15,.36,.3,.03,'#6e4529');rr(11.08,5.55,.36,.3,.03,'#6e4529');circ(11.12,5.5,.05,'#ffd23f',INK);
+  rr(10.25,5.1,.6,.8,.1,'#7a8b3c');g.font=`800 ${P(.16)}px Nunito,sans-serif`;g.fillStyle='#e9f0c8';g.save();g.translate(P(10.55),P(5.5));g.rotate(-Math.PI/2);g.textAlign='center';g.textBaseline='middle';g.fillText('HOLA',0,0);g.restore();
   // room labels
   g.font=`800 ${P(.24)}px Nunito,sans-serif`;g.fillStyle='rgba(43,26,13,.5)';g.textAlign='left';g.textBaseline='top';
   g.fillText('COCINA',P(1.15),P(5.62));g.fillText('LIVING',P(6.15),P(10.62));g.fillText('PERROS',P(2.2),P(9.65));g.fillText('BALCÓN',P(1.15),P(14.62));
@@ -669,6 +681,9 @@ function drawDynamicObjects(t){
   circ(1.5,10.5,.2,'#f0e6da');
   const kib=Math.ceil(S.bowl/9);for(let i=0;i<kib;i++){const a=i*2.4,r=.05+(i%3)*.04;circ(1.5+Math.cos(a)*r,10.5+Math.sin(a)*r,.045,i%2?'#8a5a2b':'#a8703a')}
   if(S.bowl<=0)bubble(1.5,10.12,'Vacío','#ff4d3d','#fff');
+  if(S.deliv){const pu=.5+.5*Math.sin(t*8);g.save();g.globalAlpha=.35+.35*pu;circ(11.25,5.5,.55+pu*.12,null,'#ffd23f',.08);g.restore();
+    g.beginPath();g.arc(P(11.25),P(5.5),P(.42),-Math.PI/2,-Math.PI/2+S.deliv.t/20*Math.PI*2);g.strokeStyle='#ff3d7f';g.lineWidth=P(.06);g.stroke();
+    bubble(10.6,4.95,'¡Ding dong!','#ffd23f',INK)}
   // fridge glow / string light bulbs
   const night=nightAlpha();
   for(let i=0;i<10;i++){const x=1.5+i,y=15;circ(x,y,.06,night>0?['#ffd23f','#ff3d7f','#2fa8ff'][i%3]:'#f6e8c8',INK)}
@@ -797,6 +812,7 @@ function hud(){
   const s=[];
   if(S.stove.st==='on'){const ph=stovePhase();s.push(ph==='cook'?['y','Olla '+Math.round(S.stove.t/4*100)+' %']:ph==='ready'?['g','Comida lista']:['r','¡Se quema!'])}
   if(S.relax>0)s.push(['g','Relajada '+Math.ceil(S.relax)+' s · bajón']);else if(S.smokeCD>0)s.push(['','Balcón en '+Math.ceil(S.smokeCD)+' s']);
+  if(S.deliv)s.push(['y','Repartidor en la puerta '+Math.ceil(S.deliv.t)+' s']);
   if(S.tvOn)s.push(['p','♪ Reggaetón']);else s.push(['r','Tele apagada']);
   const hungry=S.dogs.filter(d=>d.hun<35).map(d=>d.name);
   if(S.bowl<=0)s.push(['r','Plato vacío'+(hungry.length?' · '+hungry.join(' y ')+' con hambre':'')]);else if(S.bowl<30)s.push(['y','Queda poca comida']);
