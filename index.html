@@ -172,7 +172,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
     <div class="goal"><b>Objetivo:</b> que el <b>Humor</b> de Loreto no llegue a cero. Aguanta la mayor cantidad de días. Cada día trae desafíos con puntos extra.</div>
     <p class="mini">Toca algo de la casa y Loreto va a hacerlo. Puedes encadenar varias acciones.</p>
     <div class="how">
-      <div class="hb"><i style="background:#2fbf71"></i><div><b>Humor</b><span class="dn">Baja con:</span> ladridos, cacas, arenero sucio, hambre, aburrimiento.<span class="up">Súbelo:</span> comer, mimos a los perros, tele, bailar, balcón.</div></div>
+      <div class="hb"><i style="background:#2fbf71"></i><div><b>Humor</b><span class="dn">Baja con:</span> ladridos, cacas, arenero sucio, hambre, aburrimiento.<span class="up">Súbelo:</span> comer, mimos, tele, bailar, balcón, <em>leer</em> (librero), <em>llamar a una amiga</em> (celular en el velador), <em>regar plantas</em>, <em>jugar con la pelota</em> de los perros. Si no hay problemas, sube solo.</div></div>
       <div class="hb"><i style="background:#ffb020"></i><div><b>Hambre</b><span class="dn">Baja:</span> con el tiempo, y más rápido después del balcón.<span class="up">Súbela:</span> toca la <em>cocina</em> para cocinar y tócala otra vez cuando diga <em>¡Lista!</em> para servir y comer. Si tardas, se quema. La nevera es un snack rápido.</div></div>
       <div class="hb"><i style="background:#ffd23f"></i><div><b>Diversión</b><span class="dn">Baja:</span> con el tiempo.<span class="up">Súbela:</span> sofá (ver tele) o alfombra (bailar).</div></div>
       <div class="hb"><i style="background:#2fa8ff"></i><div><b>Energía</b><span class="dn">Baja:</span> con el tiempo, más rápido de noche, bailando o paseando.<span class="up">Súbela:</span> durmiendo en la <em>cama</em> (la noche pasa rápido) o con un <em>café</em> en el mesón de la cocina.</div></div>
@@ -252,14 +252,15 @@ const OBJ={
   shelf:{cells:[[6,1]]},
   rug:{cells:[[7,2],[9,2],[7,3],[8,3],[9,3]],spot:[8,3],pass:true},
   sofa:{cells:[[7,4],[8,4],[9,4]],spot:[8,4],pass:true},
-  plant1:{cells:[[10,4]]},
+  plant1:{cells:[[10,4]],spot:[10,3]},
+  toy:{cells:[[3,7]],spot:[3,7],pass:true},
   litter:{cells:[[1,6]],spot:[2,6]},
   bowl:{cells:[[1,8]],spot:[2,8]},
   dogbed:{cells:[[3,8],[4,8]],spot:[3,7],pass:true},
   wardrobe:{cells:[[8,6]]},
   cama:{cells:[[9,6],[10,6],[9,7],[10,7]],spot:[8,7]},
   nightstand:{cells:[[10,8]]},
-  plant2:{cells:[[1,10]]},plant3:{cells:[[10,10]]},
+  plant2:{cells:[[1,10]],spot:[2,10]},plant3:{cells:[[10,10]],spot:[9,10]},
   chair:{cells:[[9,11]]},
   door:{cells:[[11,3]],spot:[10,3]},
   balcony:{cells:[],spot:[8,11]},
@@ -366,7 +367,7 @@ function toast(msg,kind){const box=$('#toasts');while(box.children.length>2)box.
 let S=null,last=0;
 const DOGS=[{name:'Luna',c1:'#b8743a',c2:'#8a5226',belly:'#e8b98a',spot:null,collar:'#ff3d7f'},{name:'Peki',c1:'#fbf6ee',c2:'#9a5b2e',belly:'#ffffff',spot:'#a8652f',collar:'#2fa8ff'}];
 function newState(){
-  return{run:true,speed:1,day:1,min:420,score:0,humor:88,hunger:80,fun:75,energy:90,noise:0,walkNeed:30,out:false,sleeping:false,cafeCD:0,dayCardPending:null,ch:[],st:null,
+  return{run:true,speed:1,day:1,min:420,score:0,humor:88,hunger:80,fun:75,energy:90,noise:0,walkNeed:30,out:false,sleeping:false,cafeCD:0,callCD:0,waterCD:0,playCD:0,dayCardPending:null,ch:[],st:null,
     stove:{st:'idle',t:0,b:0},tvOn:true,tvT:rand(25,40),litter:20,bowl:60,
     relax:0,smokeCD:0,bell:rand(30,50),deliv:null,hold:null,holdFood:null,say:null,sayCD:3,eating:false,dancing:false,
     her:{x:1.5,y:2.5,a:-Math.PI/2,path:[],step:0},cur:null,queue:[],poops:[],parts:[],marks:[],
@@ -423,7 +424,7 @@ function stovePhase(){const t=S.stove.t;return t<4?'cook':t<16?'ready':'over'}
 
 /* ================= ACTIONS ================= */
 const ACT={
-  picar:{label:'Picar algo',spot:()=>OBJ.fridge.spot,dur:2,done(){S.hunger=clamp(S.hunger+20);S.humor=clamp(S.humor+2);pts(5);say('Ñam');snd('crunch')}},
+  picar:{label:'Picar algo',spot:()=>OBJ.fridge.spot,dur:2,done(){S.hunger=clamp(S.hunger+20);S.humor=clamp(S.humor+5);pts(5);say(['Ñam','Un heladito…','Chocolate, mi amor'][Math.floor(Math.random()*3)]);snd('crunch')}},
   cocinar:{label:'Cocinar',spot:()=>OBJ.stove.spot,dur:0,ok(){if(S.stove.st!=='idle'){toast('Ya hay algo en el fuego');return false}return true},done(){S.stove.st='on';S.stove.t=0;pts(5);say('A cocinar')}},
   comer:{label:'Servir comida',spot:()=>OBJ.stove.spot,dur:.3,interrupt:true,ok(){if(S.stove.st!=='on'){toast('No hay comida en la olla');return false}return true},wait:()=>S.stove.st==='on'&&stovePhase()==='cook',
     done(){if(S.stove.st!=='on')return;const q=stovePhase()==='ready'?1:.6;S.stove.st='idle';S.stove.t=0;if(q<1)toast('Quedó un poco pasada…');S.cur=makeCur('eat',{q})}},
@@ -461,6 +462,12 @@ const ACT={
     done(){S.out=false;S.walkNeed=0;S.st.walks++;if(HR()<11)S.st.walkAM=true;S.dogs.forEach((d,i)=>{d.x=10.5;d.y=1.5+i;d.path=[];d.bark=false;d.calm=70;d.pt+=15;d.wait=1});pts(25);say('¡Qué rico paseo!')}},
   acostar:{label:'Acostar a Luna y Peki',spot:()=>OBJ.dogbed.spot,dur:2,ok(){const h=HR();if(!(h>=20||h<6)){toast('Muy temprano para acostarlas (desde las 20:00)');return false}if(S.dogs.every(d=>d.sleep>0)){toast('Ya están durmiendo');return false}return true},
     done(){S.dogs.forEach((d,i)=>{d.sleep=70;d.bark=false;d.goal=null;d.path=[];d.eatT=0;d.x=3.62+i*.76;d.y=8.5;d.a=-Math.PI/2+i*Math.PI});pts(10);say('A dormir, chiquitas');toast('Luna y Peki se durmieron: Loreto puede descansar','good')}},
+  leer:{label:'Leer un libro',spot:()=>[6,2],dur:8,interrupt:true,tick(dt){S.humor=clamp(S.humor+1.6*dt);S.fun=clamp(S.fun+2*dt)},done(){pts(8);say('Qué buen libro')}},
+  llamar:{label:'Llamar a una amiga',spot:()=>[9,8],dur:5,ok(){if(S.callCD>0){toast('Su amiga está ocupada ('+Math.ceil(S.callCD)+' s)');return false}return true},tick(dt){S.humor=clamp(S.humor+3.2*dt);if(Math.random()<dt*2)emit(S.her.x,S.her.y-.35,'heart',1)},done(){S.callCD=90;pts(10);say('¡Qué buena conversa!')}},
+  regar:{label:'Regar las plantas',dur:3,ok(){if(S.waterCD>0){toast('Las plantas ya tienen agua ('+Math.ceil(S.waterCD)+' s)');return false}return true},done(){S.waterCD=60;S.humor=clamp(S.humor+7);S.fun=clamp(S.fun+3);emit(S.her.x,S.her.y-.3,'star',4);pts(6);say('Qué lindas mis plantitas')}},
+  jugar:{label:'Jugar con Luna y Peki',spot:()=>OBJ.toy.spot,dur:4,ok(){if(S.playCD>0){toast('Luna y Peki están cansadas de jugar ('+Math.ceil(S.playCD)+' s)');return false}if(S.dogs.every(d=>d.sleep>0)){toast('Están durmiendo');return false}return true},
+    tick(dt){for(const d of S.dogs){if(d.sleep>0)continue;d.bark=false;if(!d.path.length&&dist(d,S.her)>1)d.path=findPath(cell(d),[2+Math.floor(Math.random()*3),6+Math.floor(Math.random()*3)],true)||[]}},
+    done(){S.playCD=40;S.humor=clamp(S.humor+10);S.fun=clamp(S.fun+8);S.walkNeed=Math.max(0,S.walkNeed-20);S.dogs.forEach(d=>{if(!d.sleep){d.calm=40;emit(d.x,d.y-.3,'heart',2)}});pts(10);say('¡Tráela, Peki!')}},
   ir:{label:'Caminar',dur:0}
 };
 const labelOf=it=>{const L=ACT[it.k].label;return typeof L==='function'?L(it):L};
@@ -508,6 +515,10 @@ cv.addEventListener('pointerdown',e=>{
   if(o==='door')return enqueue(S.deliv?'puerta':'pasear');
   if(o==='cama')return enqueue('dormir');
   if(o==='dogbed')return enqueue('acostar');
+  if(o==='shelf')return enqueue('leer');
+  if(o==='nightstand')return enqueue('llamar');
+  if(o==='toy')return enqueue('jugar');
+  if(o&&o.startsWith('plant'))return enqueue('regar',{spot:OBJ[o].spot});
   if(o==='sink')return enqueue('cafe');
   if(o==='table'){if(S.hold==='food')return enqueue('pizza');return toast('Para comer, toca la cocina')}
   if(o==='fridge')return enqueue('picar');
@@ -530,10 +541,10 @@ function update(dt){
   if(S.min>=1860)dayEnd();
   const st=S.stove;
   if(st.st==='on'){st.t+=dt;const ph=stovePhase();if(ph==='ready'&&Math.random()<dt*3)puff(3,1.5,'steam',1,.6);if(ph==='over'&&Math.random()<dt*4)puff(3,1.5,'dark',1,.6);
-    if(st.t>=20){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');S.st.burns++;say('¡Noooo!')}}
+    if(st.t>=20){st.st='burnt';st.b=3;S.humor=clamp(S.humor-6);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');S.st.burns++;say('¡Noooo!')}}
   else if(st.st==='burnt'){st.b-=dt;if(Math.random()<dt*6)puff(3,1.5,'dark',1,.8);if(st.b<=0){st.st='idle';st.t=0}}
   if(S.tvOn){S.tvT-=dt;if(S.tvT<=0){S.tvOn=false;snd('tv')}}
-  if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{if(d.sleep>0)return;d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.5:1))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
+  if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{if(d.sleep>0)return;d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.3:.6))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
   S.bell-=dt;if(S.bell<=0&&!S.deliv&&HR()>=8&&HR()<21&&!S.out){S.bell=rand(35,100)/K;const DL=pickDeliv();S.deliv={t:rand(14,22),wait:0,barked:false,...DL};toast(['¡Ding dong! ¿Qué será?','¡Ding dong! Alguien en la puerta','¡Ding dong! ¿Habré pedido algo?'][Math.floor(Math.random()*3)],'p');snd('bell')}
   let barking=0;
   S.walkNeed=Math.min(100,S.walkNeed+dt*(isNight()?.12:.45)*K);
@@ -558,7 +569,7 @@ function update(dt){
   }
   const loud=(barking*6+(S.dancing?2.5:0))*(isNight()?1.8:1);
   S.noise=loud?clamp(S.noise+loud*dt):clamp(S.noise-5.5*dt);
-  if(S.noise>=100){S.noise=0;S.humor=clamp(S.humor-8);snd('knock');buzz(120);toast('¡La vecina golpea la pared!','bad');S.st.knocks++;say('¡Ya, perdón!')}
+  if(S.noise>=100){S.noise=0;S.humor=clamp(S.humor-6);snd('knock');buzz(120);toast('¡La vecina golpea la pared!','bad');S.st.knocks++;say('¡Ya, perdón!')}
   if(!S.cur&&S.queue.length)startNext();
   const c=S.cur;
   if(!c)moveAlong(h,hsp,dt);
@@ -579,14 +590,14 @@ function update(dt){
   if(!S.cur||S.cur.k!=='bailar')S.dancing=false;
   if(!S.cur||S.cur.k!=='dormir')S.sleeping=false;
   if(!S.cur||S.cur.k!=='pasear')S.out=false;
-  S.cafeCD=Math.max(0,S.cafeCD-dt);
+  S.cafeCD=Math.max(0,S.cafeCD-dt);S.callCD=Math.max(0,S.callCD-dt);S.waterCD=Math.max(0,S.waterCD-dt);S.playCD=Math.max(0,S.playCD-dt);
   S.energy=Math.max(0,S.energy-(S.sleeping?0:dt*(.28*(isNight()?1.5:1)+(S.dancing?.6:0))));
   S.relax=Math.max(0,S.relax-dt);S.smokeCD=Math.max(0,S.smokeCD-dt);
   S.hunger=clamp(S.hunger-dt*.65*(S.relax>0?1.7:1)*(S.sleeping?.4:1));
   S.fun=clamp(S.fun-dt*(S.sleeping?0:.5));
-  let neg=(S.energy<25?.9:0)+(S.energy<=0?1.6:0)+barking*1.8+S.poops.length*.5+(S.litter>=75?.8:0)+(S.hunger<30?1.3:0)+(S.hunger<=0?1.3:0)+(S.fun<25?.7:0);
+  let neg=(S.energy<25?.6:0)+(S.energy<=0?1.1:0)+barking*1.25+S.poops.length*.35+(S.litter>=75?.55:0)+(S.hunger<30?.9:0)+(S.hunger<=0?.9:0)+(S.fun<25?.5:0);
   if(S.relax>0)neg*=.5;if(S.sleeping)neg*=.5;
-  S.humor=clamp(S.humor-(neg>0?neg:-.7)*dt);
+  S.humor=clamp(S.humor-(neg>0?neg:-1.1)*dt);
   checkMissions();
   S.score+=dt*.5;
   S.sayCD-=dt;
@@ -790,7 +801,7 @@ function renderBG(){
   rr(10.2,6.22,.48,.68,.14,'#ffffff',INK);rr(10.2,7.1,.48,.68,.14,'#ffffff',INK);
   rr(9.1,6.12,1.05,1.76,.1,lg(9.1,6,10.1,8,['#ff8fab','#e0517d']),INK);g.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<4;i++)g.fillRect(P(9.15),P(6.35+i*.4),P(.95),Math.max(1,cs*.03));
   rr(9.1,6.12,.25,1.76,.08,'#c43d68');
-  shadowOn();rr(10.1,8.1,.8,.8,.08,lg(10.1,8.1,10.9,8.9,['#b07a4e','#8a5a3c']),INK);shadowOff();circ(10.5,8.5,.22,rg(10.45,8.45,.02,.22,['#fff7dc','#ffd98a','#e8a94f']),INK);
+  shadowOn();rr(10.1,8.1,.8,.8,.08,lg(10.1,8.1,10.9,8.9,['#b07a4e','#8a5a3c']),INK);shadowOff();circ(10.3,8.35,.15,rg(10.27,8.32,.02,.15,['#fff7dc','#ffd98a','#e8a94f']),INK);rr(10.5,8.45,.28,.36,.05,'#1a1026');rr(10.54,8.5,.2,.26,.03,'#5ad1ff');
   // coffee machine
   rr(4.66,1.08,.26,.32,.04,'#2b2b30',INK);circ(4.79,1.3,.05,'#ff3d7f');
   // front door
