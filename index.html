@@ -176,7 +176,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
       <div class="hb bad"><i style="background:#ff4d3d"></i><div><b>Ira de la vecina · ¡que no se llene!</b><span class="dn r">Sube con:</span> ladridos y baile. Si se llena, Loreto pierde mucho humor.<span class="up r">Bájala:</span> calla rápido a los perros.</div></div>
     </div>
     <h3>Luna y Peki</h3>
-    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta antes de que se vaya el repartidor: trae pizza, un paquete o comida de perro, y los perros se callan</span></div>
+    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta rápido, o los perros ladran y Loreto se estresa. <b>Pizza:</b> llévala a la mesa. <b>Croquetas:</b> llévalas al plato. <b>Paquete:</b> se abre ahí mismo</span></div>
     <button class="go" id="bBack">Volver al menú</button>
   </div>
   <div class="card" id="cEnd" hidden>
@@ -331,7 +331,7 @@ const DOGS=[{name:'Luna',c1:'#b8743a',c2:'#8a5226',belly:'#e8b98a',spot:null,col
 function newState(){
   return{run:true,speed:1,day:1,min:480,score:0,humor:95,hunger:85,fun:75,noise:0,
     stove:{st:'idle',t:0,b:0},tvOn:true,tvT:rand(25,40),litter:20,bowl:60,
-    relax:0,smokeCD:0,bell:rand(40,60),deliv:null,say:null,sayCD:3,eating:false,dancing:false,
+    relax:0,smokeCD:0,bell:rand(40,60),deliv:null,hold:null,say:null,sayCD:3,eating:false,dancing:false,
     her:{x:2.5,y:3.5,a:-Math.PI/2,path:[],step:0},cur:null,queue:[],poops:[],parts:[],marks:[],
     dogs:DOGS.map((d,i)=>({...d,x:7.5+i*2,y:8.5,a:Math.PI/2,path:[],step:0,wait:rand(0,2),bark:false,barkT:0,sndT:0,petCD:0,pt:rand(14,22)+i*6,goal:null,hun:rand(55,80),eatT:0}))};
 }
@@ -356,17 +356,19 @@ const ACT={
     tick(dt){if(!S.tvOn){toast('¡Se cortó la música!','bad');S.dancing=false;return'stop'}S.dancing=true;S.fun=clamp(S.fun+14*dt);S.humor=clamp(S.humor+1.6*dt);if(Math.random()<dt*3)emit(S.her.x,S.her.y-.4,'note',1)},
     done(){S.dancing=false;pts(15);say('¡Perreo!')}},
   arenero:{label:'Limpiar arenero',spot:()=>OBJ.litter.spot,dur:2.5,ok(){if(S.litter<10){toast('El arenero está limpio');return false}return true},done(){pts(S.litter>=75?20:10);S.litter=0;say('Listo')}},
-  plato:{label:'Dar comida',spot:()=>OBJ.bowl.spot,dur:1.5,ok(){if(S.bowl>85){toast('El plato está lleno');return false}return true},done(){S.bowl=100;pts(8);snd('crunch');say('¡A comer!')}},
+  plato:{label:()=>S.hold==='croquetas'?'Dejar croquetas':'Dar comida',spot:()=>OBJ.bowl.spot,dur:1.5,ok(){if(S.bowl>85&&S.hold!=='croquetas'){toast('El plato está lleno');return false}return true},done(){const c=S.hold==='croquetas';if(c){S.hold=null;S.humor=clamp(S.humor+3)}S.bowl=100;pts(c?12:8);snd('crunch');say(c?'¡Croquetas nuevas!':'¡A comer!')}},
   fumar:{label:'Fumar en el balcón',spot:()=>OBJ.balcony.spot,dur:6,ok(){if(S.smokeCD>0){toast('Todavía no le apetece ('+Math.ceil(S.smokeCD)+' s)');return false}return true},
     tick(dt){S.humor=clamp(S.humor+4*dt);if(Math.random()<dt*5)puff(S.her.x+Math.cos(S.her.a)*.3,S.her.y+Math.sin(S.her.a)*.3-.2,'smoke',1,.4)},done(){S.relax=40;S.smokeCD=40;pts(10);say('Aaah… paz')}},
   callar:{label:it=>'Callar a '+it.dog.name,dur:.8,done(c){if(c.dog.bark){c.dog.bark=false;c.dog.wait=2;pts(5);say('¡Shh, '+c.dog.name+'!');snd('tap')}else say('Ya se calló')}},
   acariciar:{label:it=>'Mimos a '+it.dog.name,dur:2,ok(it){if(it.dog.petCD>0){toast(it.dog.name+' ya tuvo mimos');return false}return true},done(c){S.humor=clamp(S.humor+6);c.dog.petCD=25;emit(c.dog.x,c.dog.y-.3,'heart',4);pts(4)}},
   caca:{label:'Recoger caca',dur:1,ok:it=>S.poops.includes(it.poop),done(c){S.poops=S.poops.filter(p=>p!==c.poop);pts(10)}},
   puerta:{label:'Abrir la puerta',spot:()=>OBJ.door.spot,dur:1.2,ok(){if(!S.deliv){toast('No hay nadie en la puerta');return false}return true},
-    done(){const d=S.deliv;if(!d)return;S.deliv=null;S.dogs.forEach(x=>{x.bark=false;x.wait=2});pts(15);snd('ok');
-      if(d.kind==='pizza'){S.hunger=clamp(S.hunger+45);S.humor=clamp(S.humor+5);say('¡Pizza! Ñam')}
-      else if(d.kind==='paquete'){S.humor=clamp(S.humor+10);S.fun=clamp(S.fun+15);say('¡Me llegó lo que pedí!')}
-      else{S.bowl=100;say('Comida para Luna y Peki');snd('crunch')}}},
+    done(){const d=S.deliv;if(!d)return;S.deliv=null;if(d.barked)S.dogs.forEach(x=>{x.bark=false;x.wait=2});pts(d.wait<5?15:8);snd('ok');
+      if(d.kind==='pizza'){S.hold='pizza';say('¡Pizza! A la mesa');toast('Toca la mesa para comer la pizza','p')}
+      else if(d.kind==='paquete'){S.cur=makeCur('paquete')}
+      else{S.hold='croquetas';say('Comida para Luna y Peki');toast('Toca el plato para dejar las croquetas','p')}}},
+  paquete:{label:'Abrir paquete',spot:()=>OBJ.door.spot,dur:2.5,done(){S.humor=clamp(S.humor+10);S.fun=clamp(S.fun+15);pts(10);snd('ok');emit(S.her.x,S.her.y-.3,'star',6);say('¡Lo que pedí!')}},
+  pizza:{label:'Comer pizza',spot:()=>OBJ.table.spot,dur:4,ok(){if(S.hold!=='pizza'){toast('No hay pizza');return false}return true},tick(){S.eating=true},done(){S.eating=false;S.hold=null;S.hunger=clamp(S.hunger+50);S.humor=clamp(S.humor+8);pts(30);snd('ok');say('¡Qué rica la pizza!')}},
   ir:{label:'Caminar',dur:0}
 };
 const labelOf=it=>{const L=ACT[it.k].label;return typeof L==='function'?L(it):L};
@@ -410,6 +412,7 @@ cv.addEventListener('pointerdown',e=>{
   if(poop)return enqueue('caca',{poop,spot:poop.cell});
   const o=objAt(cx,cy);
   if(o==='door')return enqueue('puerta');
+  if(o==='table'){if(S.hold==='pizza')return enqueue('pizza');return toast('Para comer, toca la cocina')}
   if(o==='fridge')return enqueue('picar');
   if(o==='stove'){if(S.stove.st==='idle')return enqueue('cocinar');if(S.stove.st==='on')return enqueue('comer');return toast('Todavía sale humo…')}
   if(o==='tv')return enqueue(S.tvOn?'ver':'prender');
@@ -433,8 +436,8 @@ function update(dt){
     if(st.t>=24){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');say('¡Noooo!')}}
   else if(st.st==='burnt'){st.b-=dt;if(Math.random()<dt*6)puff(3,1.5,'dark',1,.8);if(st.b<=0){st.st='idle';st.t=0}}
   if(S.tvOn){S.tvT-=dt;if(S.tvT<=0){S.tvOn=false;snd('tv')}}
-  if(S.deliv){S.deliv.t-=dt;if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
-  S.bell-=dt;if(S.bell<=0){S.bell=rand(70,110)/K;const DL=[['pizza','una pizza'],['paquete','un paquete'],['croquetas','comida para perros']][Math.floor(Math.random()*3)];S.deliv={t:20,kind:DL[0],name:DL[1]};toast('¡Ding dong! Abre la puerta: trae '+DL[1],'p');snd('bell');S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]})}
+  if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.5:1))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
+  S.bell-=dt;if(S.bell<=0&&!S.deliv){S.bell=rand(70,110)/K;const DL=[['pizza','una pizza'],['paquete','un paquete'],['croquetas','comida para perros']][Math.floor(Math.random()*3)];S.deliv={t:20,wait:0,barked:false,kind:DL[0],name:DL[1]};toast('¡Ding dong! Abre la puerta: trae '+DL[1],'p');snd('bell')}
   let barking=0;
   for(const d of S.dogs){
     d.petCD-=dt;d.hun=Math.max(0,d.hun-dt*.7*K);
@@ -748,6 +751,9 @@ function drawHer(t){
   g.strokeStyle='rgba(255,220,180,.35)';g.lineWidth=Math.max(1,cs*.025);g.beginPath();g.arc(0,P(-.02),P(.11),Math.PI*1.1,Math.PI*1.6);g.stroke();
   if(c&&c.k==='fumar'&&c.phase==='do'){g.fillStyle='#fff';g.fillRect(P(.18),P(-.42),P(.035),P(.14));circ(.197,-.43,.025,'#ff6a1a')}
   if(c&&c.k==='eat'){circ(0,-.33,.06,'#c0c6cc')}
+  if(S.hold==='pizza'&&!(c&&c.k==='pizza'&&c.phase==='do')){rr(-.19,-.55,.38,.34,.03,'#f6ead2',INK);circ(0,-.38,.09,'#e8432e');g.fillStyle='#fff';g.font=`800 ${P(.08)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText('PIZZA',0,P(-.38))}
+  if(S.hold==='croquetas'){rr(-.14,-.56,.28,.36,.06,'#c48a3a',INK);circ(0,-.4,.06,'#6b4423');for(const [a,b] of [[-.06,-.48],[0,-.5],[.06,-.48]])circ(a,b,.025,'#6b4423')}
+  if(c&&c.k==='paquete'&&c.phase==='do'){const o=Math.min(1,c.t/c.dur);rr(-.2,-.58,.4,.36,.03,'#c8955a',INK);g.fillStyle='#e8d6a8';g.fillRect(P(-.03),P(-.58),P(.06),P(.36));if(o>.5){g.save();g.translate(0,P(-.58));g.rotate(-o*.8);rr(-.2,-.06,.2,.06,.01,'#b07a42',INK);g.restore()}}
   g.restore();
   if(S.relax>0){g.save();g.globalAlpha=.3+.15*Math.sin(t*3);circ(h.x,h.y,.46,null,'#3fd18a',.05);g.restore()}
   if(c&&c.phase==='do'&&c.dur>0&&!dance){
@@ -778,7 +784,7 @@ function draw(t){
   for(const e of ents)e.f();
   for(const p of S.parts){
     const a=1-p.life/p.max;g.save();g.globalAlpha=Math.max(0,a);
-    if(p.col==='heart'||p.col==='note'){g.fillStyle=p.col==='heart'?'#ff3d7f':'#ffd23f';g.strokeStyle=INK;g.lineWidth=Math.max(1,cs*.02);g.font=`800 ${P(.34)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';const ch=p.col==='heart'?'♥':'♪';g.strokeText(ch,P(p.x),P(p.y));g.fillText(ch,P(p.x),P(p.y))}
+    if(p.col==='heart'||p.col==='note'||p.col==='star'){g.fillStyle=p.col==='heart'?'#ff3d7f':'#ffd23f';g.strokeStyle=INK;g.lineWidth=Math.max(1,cs*.02);g.font=`800 ${P(.34)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';const ch=p.col==='heart'?'♥':p.col==='star'?'★':'♪';g.strokeText(ch,P(p.x),P(p.y));g.fillText(ch,P(p.x),P(p.y))}
     else circ(p.x,p.y,p.r*(1+p.life*1.2),p.col==='smoke'?'rgba(200,230,190,.75)':p.col==='steam'?'rgba(255,255,255,.8)':'rgba(50,50,55,.8)');
     g.restore();
   }
@@ -812,7 +818,8 @@ function hud(){
   const s=[];
   if(S.stove.st==='on'){const ph=stovePhase();s.push(ph==='cook'?['y','Olla '+Math.round(S.stove.t/4*100)+' %']:ph==='ready'?['g','Comida lista']:['r','¡Se quema!'])}
   if(S.relax>0)s.push(['g','Relajada '+Math.ceil(S.relax)+' s · bajón']);else if(S.smokeCD>0)s.push(['','Balcón en '+Math.ceil(S.smokeCD)+' s']);
-  if(S.deliv)s.push(['y','Repartidor en la puerta '+Math.ceil(S.deliv.t)+' s']);
+  if(S.deliv)s.push([S.deliv.wait>5?'r':'y','Repartidor en la puerta '+Math.ceil(S.deliv.t)+' s']);
+  if(S.hold==='pizza')s.push(['p','Llevas pizza → toca la mesa']);if(S.hold==='croquetas')s.push(['p','Llevas croquetas → toca el plato']);
   if(S.tvOn)s.push(['p','♪ Reggaetón']);else s.push(['r','Tele apagada']);
   const hungry=S.dogs.filter(d=>d.hun<35).map(d=>d.name);
   if(S.bowl<=0)s.push(['r','Plato vacío'+(hungry.length?' · '+hungry.join(' y ')+' con hambre':'')]);else if(S.bowl<30)s.push(['y','Queda poca comida']);
