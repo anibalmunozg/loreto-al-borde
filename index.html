@@ -179,7 +179,7 @@ canvas{display:block;width:100%;touch-action:manipulation}
       <div class="hb bad"><i style="background:#ff4d3d"></i><div><b>Ira de la vecina · ¡que no se llene!</b><span class="dn r">Sube con:</span> ladridos y baile, el doble de noche (22:00–7:00). Si se llena, Loreto pierde mucho humor.<span class="up r">Bájala:</span> calla rápido a los perros.</div></div>
     </div>
     <h3>Luna y Peki</h3>
-    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>¡Paseo!</b> → cuando lo pidan, toca la <b>puerta</b>: salen 15 s y vuelven tranquilos</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta rápido, o los perros ladran y Loreto se estresa. Puede ser comida (llévala a la <b>mesa</b>), croquetas (al <b>plato</b>), un paquete o flores (se abren ahí mismo) o un pedido de la vecina, que baja la Ira</span></div>
+    <div class="tips"><span><b>Ladran</b> → tócalos</span><span><b>Caca</b> → tócala</span><span><b>Arenero</b> → límpialo</span><span><b>Plato</b> → llénalo</span><span style="grid-column:1/-1"><b>De noche</b> → toca su cama para acostarlas antes de que Loreto se duerma, así no la despiertan</span><span style="grid-column:1/-1"><b>¡Paseo!</b> → cuando lo pidan, toca la <b>puerta</b>: salen 15 s y vuelven tranquilos</span><span style="grid-column:1/-1"><b>Timbre</b> → toca la puerta rápido, o los perros ladran y Loreto se estresa. Puede ser comida (llévala a la <b>mesa</b>), croquetas (al <b>plato</b>), un paquete o flores (se abren ahí mismo) o un pedido de la vecina, que baja la Ira</span></div>
     <button class="go" id="bBack">Volver al menú</button>
   </div>
   <div class="card" id="cDay" hidden>
@@ -255,7 +255,7 @@ const OBJ={
   plant1:{cells:[[10,4]]},
   litter:{cells:[[1,6]],spot:[2,6]},
   bowl:{cells:[[1,8]],spot:[2,8]},
-  dogbed:{cells:[[3,8],[4,8]],pass:true},
+  dogbed:{cells:[[3,8],[4,8]],spot:[3,7],pass:true},
   wardrobe:{cells:[[8,6]]},
   cama:{cells:[[9,6],[10,6],[9,7],[10,7]],spot:[8,7]},
   nightstand:{cells:[[10,8]]},
@@ -459,6 +459,8 @@ const ACT={
   pasear:{label:'Pasear a Luna y Peki',spot:()=>OBJ.door.spot,dur:15,ok(){if(S.walkNeed<25){toast('Luna y Peki no quieren salir todavía');return false}return true},
     tick(dt){if(!S.out){S.out=true;S.dogs.forEach(d=>{d.bark=false;d.path=[];d.goal=null})}S.energy=Math.max(0,S.energy-.5*dt);S.fun=clamp(S.fun+4*dt);S.humor=clamp(S.humor+1.2*dt)},
     done(){S.out=false;S.walkNeed=0;S.st.walks++;if(HR()<11)S.st.walkAM=true;S.dogs.forEach((d,i)=>{d.x=10.5;d.y=1.5+i;d.path=[];d.bark=false;d.calm=70;d.pt+=15;d.wait=1});pts(25);say('¡Qué rico paseo!')}},
+  acostar:{label:'Acostar a Luna y Peki',spot:()=>OBJ.dogbed.spot,dur:2,ok(){const h=HR();if(!(h>=20||h<6)){toast('Muy temprano para acostarlas (desde las 20:00)');return false}if(S.dogs.every(d=>d.sleep>0)){toast('Ya están durmiendo');return false}return true},
+    done(){S.dogs.forEach((d,i)=>{d.sleep=70;d.bark=false;d.goal=null;d.path=[];d.eatT=0;d.x=3.62+i*.76;d.y=8.5;d.a=-Math.PI/2+i*Math.PI});pts(10);say('A dormir, chiquitas');toast('Luna y Peki se durmieron: Loreto puede descansar','good')}},
   ir:{label:'Caminar',dur:0}
 };
 const labelOf=it=>{const L=ACT[it.k].label;return typeof L==='function'?L(it):L};
@@ -505,6 +507,7 @@ cv.addEventListener('pointerdown',e=>{
   const o=objAt(cx,cy);
   if(o==='door')return enqueue(S.deliv?'puerta':'pasear');
   if(o==='cama')return enqueue('dormir');
+  if(o==='dogbed')return enqueue('acostar');
   if(o==='sink')return enqueue('cafe');
   if(o==='table'){if(S.hold==='food')return enqueue('pizza');return toast('Para comer, toca la cocina')}
   if(o==='fridge')return enqueue('picar');
@@ -530,11 +533,12 @@ function update(dt){
     if(st.t>=20){st.st='burnt';st.b=3;S.humor=clamp(S.humor-8);snd('burn');buzz([60,40,60]);toast('¡Se quemó la comida!','bad');S.st.burns++;say('¡Noooo!')}}
   else if(st.st==='burnt'){st.b-=dt;if(Math.random()<dt*6)puff(3,1.5,'dark',1,.8);if(st.b<=0){st.st='idle';st.t=0}}
   if(S.tvOn){S.tvT-=dt;if(S.tvT<=0){S.tvOn=false;snd('tv')}}
-  if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.5:1))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
+  if(S.deliv){S.deliv.t-=dt;S.deliv.wait+=dt;if(S.deliv.wait>5){if(!S.deliv.barked){S.deliv.barked=true;S.dogs.forEach(d=>{if(d.sleep>0)return;d.bark=true;d.barkT=0;d.goal=null;d.path=[]});toast('¡Los perros escucharon el timbre!','bad')}S.humor=clamp(S.humor-dt*(S.relax>0?.5:1))}if(S.deliv.t<=0){S.deliv=null;S.humor=clamp(S.humor-6);toast('El repartidor se fue sin entregar…','bad');say('¡Noo, mi pedido!')}}
   S.bell-=dt;if(S.bell<=0&&!S.deliv&&HR()>=8&&HR()<21&&!S.out){S.bell=rand(35,100)/K;const DL=pickDeliv();S.deliv={t:rand(14,22),wait:0,barked:false,...DL};toast(['¡Ding dong! ¿Qué será?','¡Ding dong! Alguien en la puerta','¡Ding dong! ¿Habré pedido algo?'][Math.floor(Math.random()*3)],'p');snd('bell')}
   let barking=0;
   S.walkNeed=Math.min(100,S.walkNeed+dt*(isNight()?.12:.45)*K);
   for(const d of (S.out?[]:S.dogs)){
+    if(d.sleep>0){d.sleep-=dt;d.bark=false;d.hun=Math.max(0,d.hun-dt*.25);if(Math.random()<dt*.6)emit(d.x+.1,d.y-.2,'zzz',1);if(d.sleep<=0){d.sleep=0;d.wait=1}continue}
     d.petCD-=dt;d.calm=Math.max(0,d.calm-dt);d.hun=Math.max(0,d.hun-dt*.9*K);
     const held=S.cur&&S.cur.dog===d,hungry=d.hun<35;
     if(d.bark){barking++;d.barkT+=dt;d.sndT-=dt;if(d.sndT<=0){d.sndT=.7;snd('bark')}if(d.barkT>18&&!hungry)d.bark=false}
@@ -845,6 +849,16 @@ function drawDynamicObjects(t){
   for(let i=0;i<10;i++){const x=1.5+i,y=12;circ(x,y,.06,night>0?['#ffd23f','#ff3d7f','#2fa8ff'][i%3]:'#f6e8c8',INK)}
 }
 function drawDog(d,t){
+  if(d.sleep>0){g.save();g.translate(P(d.x),P(d.y));g.fillStyle='rgba(10,0,30,.2)';g.beginPath();g.ellipse(0,P(.04),P(.24),P(.18),0,0,7);g.fill();
+    const br=1+Math.sin(t*2+d.x)*.04;g.scale(br,br);
+    ell(0,0,.2,.16,rg(-.04,-.04,.01,.22,[d.belly,d.c1,d.c1]),INK);
+    if(d.spot){ell(-.06,-.05,.07,.05,d.spot);ell(.07,.07,.05,.04,d.spot)}
+    g.strokeStyle=d.c1;g.lineWidth=P(.05);g.lineCap='round';g.beginPath();g.arc(0,0,P(.2),Math.PI*.2,Math.PI*.9);g.stroke();
+    circ(.1,-.08,.1,rg(.08,-.1,.01,.11,[d.belly,d.c1]),INK);
+    g.beginPath();g.moveTo(P(.06),P(-.17));g.lineTo(P(.0),P(-.27));g.lineTo(P(.12),P(-.18));g.closePath();g.fillStyle=d.c2;g.fill();g.lineWidth=Math.max(1,cs*.02);g.strokeStyle=INK;g.stroke();
+    g.beginPath();g.moveTo(P(.14),P(-.16));g.lineTo(P(.22),P(-.25));g.lineTo(P(.2),P(-.12));g.closePath();g.fillStyle=d.c2;g.fill();g.stroke();
+    g.strokeStyle=INK;g.lineWidth=Math.max(1,cs*.02);g.beginPath();g.moveTo(P(.06),P(-.08));g.lineTo(P(.1),P(-.07));g.moveTo(P(.13),P(-.06));g.lineTo(P(.17),P(-.05));g.stroke();
+    g.restore();return}
   const walking=d.moving&&!d.bark,leg=walking?Math.sin(d.step*11)*.06:0;
   g.save();g.translate(P(d.x),P(d.y));
   if(d.bark)g.translate(P(Math.sin(t*40)*.025),0);
@@ -977,6 +991,7 @@ function hud(){
   if(S.relax>0)s.push(['g','Relajada '+Math.ceil(S.relax)+' s · bajón']);else if(S.smokeCD>0)s.push(['','Balcón en '+Math.ceil(S.smokeCD)+' s']);
   if(S.deliv)s.push([S.deliv.wait>5?'r':'y','Repartidor en la puerta '+Math.ceil(S.deliv.t)+' s']);
   if(S.hold==='food'&&S.holdFood)s.push(['p','Llevas '+S.holdFood.food+' → toca la mesa']);if(S.hold==='croquetas')s.push(['p','Llevas croquetas → toca el plato']);
+  if(S.dogs.every(d=>d.sleep>0))s.push(['g','Luna y Peki duermen']);else if((HR()>=21||HR()<6)&&!S.sleeping)s.push(['y','Acuéstalas: toca su cama']);
   if(S.walkNeed>=60&&!S.out)s.push([S.walkNeed>=100?'r':'y','Luna y Peki quieren paseo']);
   if(S.energy<25&&!S.sleeping)s.push(['r','Sin energía: a dormir o un café']);
   if(isNight())s.push(['','Noche: la vecina se enoja más']);
